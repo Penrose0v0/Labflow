@@ -161,8 +161,9 @@ install() {
   curl -fsSL --retry 3 -o "$tmp/$name.tar.gz.sha256" "$url.sha256" || err "download failed: $url.sha256"
   expected=$(cut -d' ' -f1 < "$tmp/$name.tar.gz.sha256")
   actual=$(sha256_of "$tmp/$name.tar.gz")
-  [ -n "$expected" ] && [ "$expected" = "$actual" ] ||
+  if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
     err "checksum mismatch for $name.tar.gz (expected $expected, got $actual); nothing was installed"
+  fi
 
   tar -xzf "$tmp/$name.tar.gz" -C "$tmp"
   [ -x "$tmp/$name/labflow" ] || err "archive does not contain $name/labflow"
