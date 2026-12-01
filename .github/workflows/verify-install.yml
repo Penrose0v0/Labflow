@@ -1,0 +1,62 @@
+name: Verify install
+
+# Run by hand after a release (and after packaging/publish_tap.sh): installs the
+# release through every channel on fresh runners and runs it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version to expect, e.g. 0.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    env:
+      V: ${{ inputs.version }}
+      INSTALL_URL: https://labflow.huyang.ai/install.sh
+    steps:
+      - name: curl installer (install, reinstall, uninstall)
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL "$INSTALL_URL" | sh
+          ~/.local/bin/labflow --version | grep -F "$V"
+          curl -fsSL "$INSTALL_URL" | sh -s -- --version "$V"
+          (cd "$RUNNER_TEMP" && ~/.local/bin/labflow init curl-ws && test -f curl-ws/labflow.yaml)
+          curl -fsSL "$INSTALL_URL" | sh -s -- --uninstall
+          test ! -e ~/.local/bin/labflow
+          test -f "$RUNNER_TEMP/curl-ws/labflow.yaml"
+      - name: curl installer in a clean container without Python (Linux)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          docker run --rm -e INSTALL_URL -e V debian:bookworm-slim sh -ec '
+            apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null
+            if command -v python3; then echo "image unexpectedly has python3"; exit 1; fi
+            curl -fsSL "$INSTALL_URL" | sh
+            ~/.local/bin/labflow --version | grep -F "$V"
+            cd /tmp && ~/.local/bin/labflow init ws && test -f ws/labflow.yaml
+            curl -fsSL "$INSTALL_URL" | sh -s -- --uninstall'
+      - name: Homebrew
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          brew install Penrose0v0/tap/labflow
+          "$(brew --prefix)/bin/labflow" --version | grep -F "$V"
+          brew test labflow
+          brew uninstall labflow
+      - uses: astral-sh/setup-uv@v10.4.0
+        if: ${{ !cancelled() }}
+      - name: uv tool install from GitHub
+        if: ${{ !cancelled() }}
+        env:
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/uv-bin
+        run: |
+          uv tool install "git+https://github.com/Penrose0v0/labflow@v$V"
+          "$UV_TOOL_BIN_DIR/labflow" --version | grep -F "$V"
+          uv tool uninstall labflow

@@ -29,6 +29,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: shellcheck site/install.sh packaging/build.sh
+      - run: shellcheck site/install.sh packaging/build.sh packaging/publish_tap.sh
       - name: installer runs under dash (POSIX sh)
         run: dash -n site/install.sh

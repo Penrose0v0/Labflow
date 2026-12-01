@@ -16,16 +16,15 @@ curl -fsSL https://labflow.huyang.ai/install.sh | sh     # or: brew install Penr
 labflow --help
 ```
 
-Or as a Python package (Python >= 3.10). It is published on PyPI as
-`labflow-cli` because the name `labflow` belongs to another project:
+Or with uv, from GitHub (needs Python >= 3.10; uv can provide it):
 
 ```bash
-uv tool install labflow-cli        # from a checkout: uv tool install -e .
+uv tool install git+https://github.com/Penrose0v0/labflow        # from a checkout: uv tool install -e .
 ```
 
 Upgrade: re-run the install script, `brew upgrade labflow`, or
-`uv tool upgrade labflow-cli`. Uninstall: `... | sh -s -- --uninstall`,
-`brew uninstall labflow`, or `uv tool uninstall labflow-cli`. None of these touch
+`uv tool upgrade labflow`. Uninstall: `... | sh -s -- --uninstall`,
+`brew uninstall labflow`, or `uv tool uninstall labflow`. None of these touch
 your workspaces or their `.labflow/` state. Full docs: https://labflow.huyang.ai
 
 Servers are addressed by SSH host alias (`~/.ssh/config`). Use key-based
@@ -140,6 +139,7 @@ executable instead of the source tree.
   `.github/workflows/pages.yml` publishes it from `main`.
 - To release: bump `__version__` in `labflow/__init__.py`, commit, then
   `git tag vX.Y.Z && git push origin vX.Y.Z`. `.github/workflows/release.yml`
-  builds and tests all four platforms, creates the GitHub Release with
-  `SHA256SUMS`, publishes `labflow-cli` to PyPI, updates the Homebrew tap and then
-  installs every channel on fresh runners.
+  builds and tests all four platforms and creates the GitHub Release with the
+  archives and `SHA256SUMS`. Then `packaging/publish_tap.sh X.Y.Z` writes
+  `Formula/labflow.rb` into the Homebrew tap (Penrose0v0/homebrew-tap), and the
+  manual "Verify install" workflow installs every channel on fresh runners.

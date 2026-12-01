@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# The PyPI name "labflow" belongs to an unrelated project, so the distribution is
-# published as "labflow-cli". The import package and the command are both `labflow`.
-name = "labflow-cli"
+# Not published on PyPI (the name "labflow" there is an unrelated project);
+# install from GitHub: uv tool install git+https://github.com/Penrose0v0/labflow
+name = "labflow"
 dynamic = ["version"]
 description = "Lightweight, agent-native workflow tool for local research workspaces and remote GPU servers."
 readme = "README.md"

@@ -51,19 +51,19 @@ detect_target() {
   case "$(uname -s)" in
     Darwin) os=darwin ;;
     Linux) os=linux ;;
-    *) err "unsupported OS $(uname -s); try: uv tool install labflow-cli" ;;
+    *) err "unsupported OS $(uname -s); try: uv tool install git+https://github.com/Penrose0v0/labflow" ;;
   esac
   case "$(uname -m)" in
     arm64 | aarch64) arch=arm64 ;;
     x86_64 | amd64) arch=x86_64 ;;
-    *) err "unsupported CPU $(uname -m); try: uv tool install labflow-cli" ;;
+    *) err "unsupported CPU $(uname -m); try: uv tool install git+https://github.com/Penrose0v0/labflow" ;;
   esac
   # An x86_64 shell under Rosetta on Apple silicon should still get the native build.
   if [ "$os" = darwin ] && [ "$arch" = x86_64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
     arch=arm64
   fi
   if [ "$os" = linux ] && ldd --version 2>&1 | grep -qi musl; then
-    err "musl-based Linux (e.g. Alpine) is not supported by the prebuilt binaries; try: uv tool install labflow-cli"
+    err "musl-based Linux (e.g. Alpine) is not supported by the prebuilt binaries; try: uv tool install git+https://github.com/Penrose0v0/labflow"
   fi
   TARGET="$os-$arch"
 }
@@ -149,7 +149,7 @@ install() {
   link="$BIN_DIR/labflow"
   if { [ -e "$link" ] || [ -L "$link" ]; } && ! is_our_link "$link"; then
     err "$link already exists and was not installed by this script (uv tool or manual install?).
-  Remove it first (e.g. 'uv tool uninstall labflow-cli'), or set LABFLOW_BIN_DIR to another directory."
+  Remove it first (e.g. 'uv tool uninstall labflow'), or set LABFLOW_BIN_DIR to another directory."
   fi
 
   tmp=$(mktemp -d 2>/dev/null || mktemp -d -t labflow)

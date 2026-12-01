@@ -50,9 +50,10 @@ brew upgrade labflow
 brew uninstall labflow</code></pre>
 
   <h3>uv</h3>
-  <pre><code>uv tool install labflow-cli
-uv tool upgrade labflow-cli
-uv tool uninstall labflow-cli</code></pre>
+  <pre><code>uv tool install git+https://github.com/Penrose0v0/labflow
+uv tool upgrade labflow
+uv tool uninstall labflow</code></pre>
+  <p>This installs from the <code>main</code> branch and needs Python 3.10 or newer (uv can provide it). To pin a release, append its tag: <code>git+https://github.com/Penrose0v0/labflow@v0.1.0</code>.</p>
 
   <h3>What the install script does</h3>
   <ul>
@@ -65,7 +66,7 @@ uv tool uninstall labflow-cli</code></pre>
 curl -fsSL https://labflow.huyang.ai/install.sh | sh -s -- --version 0.1.0</code></pre>
   <p>Options can also be set as environment variables: <code>LABFLOW_VERSION</code>, <code>LABFLOW_HOME</code> (install root), <code>LABFLOW_BIN_DIR</code> (where the link goes), and <code>LABFLOW_NO_MODIFY_PATH=1</code> or <code>--no-modify-path</code> to leave startup files alone.</p>
   <p>Installing, upgrading or uninstalling labflow never touches your research workspaces: <code>labflow.yaml</code>, <code>.labflow/state.db</code> and your results stay where they are. A workspace written by a newer Labflow is refused, not modified, by an older one.</p>
-  <p class="muted">Alpine/musl Linux and Windows are not covered by the prebuilt binaries; use <code>uv tool install labflow-cli</code> (Python 3.10+) on Alpine/musl Linux.</p>
+  <p class="muted">Alpine/musl Linux and Windows are not covered by the prebuilt binaries; use the uv install above on Alpine/musl Linux.</p>
 
   <!-- ------------------------------------------------------------------ -->
   <h2 id="workspace">Workspace</h2>
