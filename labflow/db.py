@@ -111,13 +111,30 @@ CREATE TABLE IF NOT EXISTS server_cache (
 """
 
 
+# Bump when the schema changes, adding the migration for older databases below.
+# Version 0 (unstamped) databases from labflow 0.1.0 already have the v1 layout.
+# A database stamped with a newer version is refused rather than modified, so a
+# downgraded labflow binary never rewrites run records it does not understand.
+SCHEMA_VERSION = 1
+
+
 class Database:
     def __init__(self, path: Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(self.path), timeout=30)
         self.conn.row_factory = sqlite3.Row
+        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > SCHEMA_VERSION:
+            self.conn.close()
+            raise LabflowError(
+                f"{self.path} was written by a newer labflow (schema {version}, this build supports "
+                f"{SCHEMA_VERSION}); upgrade labflow to use this workspace"
+            )
         self.conn.executescript(SCHEMA)
+        if version < SCHEMA_VERSION:
+            with self.conn:
+                self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     def close(self) -> None:
         self.conn.close()

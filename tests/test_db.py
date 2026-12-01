@@ -36,3 +36,30 @@ def test_workspace_cache(tmp_path):
     assert db.cached_workspace("lab", "lab", "~/x") == "/home/u/x"
     assert db.cached_workspace("lab", "lab", "~/y") is None  # config changed -> invalid
     assert db.cached_workspace("lab", "other", "~/x") is None
+
+
+def test_schema_version_stamp_and_downgrade_guard(tmp_path):
+    import sqlite3
+
+    from labflow.db import SCHEMA_VERSION
+
+    path = tmp_path / "state.db"
+    # an unstamped database from labflow 0.1.0 keeps its runs and gets stamped
+    db = Database(path)
+    db.insert_run(make("20260101-000000-aaaa"))
+    db.conn.execute("PRAGMA user_version = 0")
+    db.conn.commit()
+    db.close()
+    db = Database(path)
+    assert db.get_run("20260101-000000-aaaa").command == "echo"
+    assert db.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    db.close()
+    # a database from a newer labflow is refused and left untouched
+    conn = sqlite3.connect(path)
+    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
+    conn.commit()
+    conn.close()
+    before = path.read_bytes()
+    with pytest.raises(LabflowError, match="newer labflow"):
+        Database(path)
+    assert path.read_bytes() == before

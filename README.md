@@ -9,10 +9,24 @@ installed on the servers.
 
 ## Install
 
+Self-contained builds for macOS and Linux (arm64, x86_64) — no Python needed:
+
 ```bash
-pip install -e .            # Python >= 3.10; deps: typer, pyyaml
+curl -fsSL https://labflow.huyang.ai/install.sh | sh     # or: brew install Penrose0v0/tap/labflow
 labflow --help
 ```
+
+Or as a Python package (Python >= 3.10). It is published on PyPI as
+`labflow-cli` because the name `labflow` belongs to another project:
+
+```bash
+uv tool install labflow-cli        # from a checkout: uv tool install -e .
+```
+
+Upgrade: re-run the install script, `brew upgrade labflow`, or
+`uv tool upgrade labflow-cli`. Uninstall: `... | sh -s -- --uninstall`,
+`brew uninstall labflow`, or `uv tool uninstall labflow-cli`. None of these touch
+your workspaces or their `.labflow/` state. Full docs: https://labflow.huyang.ai
 
 Servers are addressed by SSH host alias (`~/.ssh/config`). Use key-based
 authentication with an agent; helper calls run with `BatchMode=yes` and never
@@ -113,3 +127,19 @@ pytest
 The test suite runs the full workflow (sync, exec, submit, status, logs, stop,
 pull, snapshot isolation, Slurm via fake `sbatch`/`squeue`/`sacct`/`scancel`)
 against `host: local`, so it needs no servers.
+
+Set `LABFLOW_BIN=/path/to/labflow` to run the CLI tests against a built
+executable instead of the source tree.
+
+## Packaging and releases
+
+- `packaging/build.sh` builds the standalone bundle for the current platform with
+  PyInstaller (onedir, so startup is fast and nothing is unpacked to `/tmp`) into
+  `dist/labflow-<version>-<os>-<arch>.tar.gz` plus a `.sha256` file.
+- `site/` is the website at https://labflow.huyang.ai, including `install.sh`;
+  `.github/workflows/pages.yml` publishes it from `main`.
+- To release: bump `__version__` in `labflow/__init__.py`, commit, then
+  `git tag vX.Y.Z && git push origin vX.Y.Z`. `.github/workflows/release.yml`
+  builds and tests all four platforms, creates the GitHub Release with
+  `SHA256SUMS`, publishes `labflow-cli` to PyPI, updates the Homebrew tap and then
+  installs every channel on fresh runners.

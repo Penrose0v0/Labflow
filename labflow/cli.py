@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -345,7 +347,27 @@ def pull(
     _guard(go)
 
 
+def _restore_frozen_env() -> None:
+    """Undo the loader-path changes a PyInstaller bundle makes, so that ssh, rsync,
+    git and bash run against the system libraries rather than the bundled ones.
+    The bundle itself is unaffected: the dynamic loader read the variable at startup."""
+    if not getattr(sys, "frozen", False):
+        return
+    bundle = getattr(sys, "_MEIPASS", "")
+    for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+        orig = os.environ.pop(f"{var}_ORIG", None)
+        if orig is not None:
+            os.environ[var] = orig
+        elif var in os.environ and bundle:
+            kept = [p for p in os.environ[var].split(os.pathsep) if p and not p.startswith(bundle)]
+            if kept:
+                os.environ[var] = os.pathsep.join(kept)
+            else:
+                del os.environ[var]
+
+
 def main() -> None:
+    _restore_frozen_env()
     app()
 
 

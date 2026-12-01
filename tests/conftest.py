@@ -10,6 +10,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Set LABFLOW_BIN to a built executable (e.g. the PyInstaller bundle) to run the
+# CLI tests against it instead of the source tree.
+LABFLOW_CMD = [os.environ["LABFLOW_BIN"]] if os.environ.get("LABFLOW_BIN") else [sys.executable, "-m", "labflow.cli"]
+
 TRAIN_PY = textwrap.dedent(
     """
     import os, sys, time
@@ -69,7 +73,7 @@ class CLI:
 
     def run(self, *args: str, check: bool = True, timeout: float = 60) -> subprocess.CompletedProcess:
         proc = subprocess.run(
-            [sys.executable, "-m", "labflow.cli", *args],
+            [*LABFLOW_CMD, *args],
             cwd=self.cwd, env=self.env, capture_output=True, text=True, timeout=timeout,
         )
         if check and proc.returncode != 0:

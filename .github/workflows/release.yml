@@ -1,0 +1,214 @@
+name: Release
+
+# Push a tag "vX.Y.Z" (matching labflow/__init__.py) to build, test and publish:
+#   - standalone bundles for macOS/Linux x arm64/x86_64 + .sha256 files + SHA256SUMS
+#   - a GitHub Release with those files
+#   - wheel/sdist on PyPI as "labflow-cli" (trusted publishing)
+#   - Formula/labflow.rb in the Homebrew tap
+# and then install every channel on clean runners.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' labflow/__init__.py)
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match labflow.__version__ ($pkg)"
+            exit 1
+          fi
+          echo "version=$pkg" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, target: darwin-arm64 }
+          - { os: macos-15-intel, target: darwin-x86_64 }
+          - { os: ubuntu-22.04, target: linux-x86_64 }
+          - { os: ubuntu-22.04-arm, target: linux-arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      V: ${{ needs.check.outputs.version }}
+      BUNDLE: dist/labflow-${{ needs.check.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      # uv's managed Python (python-build-standalone) needs only an old glibc and
+      # links its dependencies statically, so the bundle runs on older distros too.
+      - name: Build environment
+        run: |
+          uv venv --managed-python --python 3.13 .build-venv
+          uv pip install --python .build-venv/bin/python . pyinstaller pytest
+      - name: Build bundle
+        run: PYTHON=.build-venv/bin/python packaging/build.sh
+      - name: Test suite against the bundle
+        run: LABFLOW_BIN="$PWD/$BUNDLE/labflow" .build-venv/bin/python -m pytest -q
+      - name: Bundle is self-contained (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          if find "$BUNDLE" -type f -exec otool -L {} + 2>/dev/null | grep -E '/opt/homebrew|/usr/local|/Library/Frameworks/Python'; then
+            echo "::error::bundle links to libraries outside itself"; exit 1
+          fi
+      - name: Runs on an older distro without Python (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          glibc=$(find "$BUNDLE" -type f \( -name '*.so*' -o -name labflow \) -exec objdump -T {} + 2>/dev/null \
+                  | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "highest glibc symbol version required: $glibc"
+          docker run --rm -v "$PWD/dist:/dist:ro" ubuntu:20.04 sh -ec "
+            if command -v python3; then echo 'image unexpectedly has python3'; exit 1; fi
+            /$BUNDLE/labflow --version
+            cd /tmp && /$BUNDLE/labflow init ws && test -f ws/labflow.yaml"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle-${{ matrix.target }}
+          path: dist/*.tar.gz*
+          if-no-files-found: error
+
+  python-dist:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv build --out-dir pydist
+      - name: Wheel installs and runs
+        run: uv tool run --from pydist/*.whl labflow --version | grep -F "${{ needs.check.outputs.version }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: pydist/*
+          if-no-files-found: error
+
+  release:
+    needs: [check, build, python-dist]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bundle-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - run: cd dist && cat labflow-*.tar.gz.sha256 > SHA256SUMS && cat SHA256SUMS
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "Labflow ${{ needs.check.outputs.version }}" --generate-notes --verify-tag
+
+  pypi:
+    needs: [check, release]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/labflow-cli/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  homebrew:
+    needs: [check, release]
+    runs-on: ubuntu-24.04
+    env:
+      V: ${{ needs.check.outputs.version }}
+      TAP_REPO: ${{ github.repository_owner }}/homebrew-tap
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bundle-*
+          path: dist
+          merge-multiple: true
+      - run: python3 packaging/render_formula.py "$V" "$GITHUB_REPOSITORY" dist > labflow.rb && cat labflow.rb
+      - name: Push formula to the tap
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::repository secret HOMEBREW_TAP_TOKEN is not set"; exit 1; fi
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${TAP_REPO}.git" tap
+          mkdir -p tap/Formula
+          cp labflow.rb tap/Formula/labflow.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/labflow.rb
+          if git diff --cached --quiet; then echo "formula unchanged"; exit 0; fi
+          git commit -m "labflow $V"
+          git push
+
+  # Install the published release through every channel on fresh runners.
+  verify:
+    needs: [check, release, pypi, homebrew]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    env:
+      V: ${{ needs.check.outputs.version }}
+      INSTALL_URL: https://labflow.huyang.ai/install.sh
+    steps:
+      - name: curl installer (install, upgrade-in-place, uninstall)
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL "$INSTALL_URL" | sh
+          ~/.local/bin/labflow --version | grep -F "$V"
+          curl -fsSL "$INSTALL_URL" | sh -s -- --version "$V"
+          (cd "$RUNNER_TEMP" && ~/.local/bin/labflow init curl-ws && test -f curl-ws/labflow.yaml)
+          curl -fsSL "$INSTALL_URL" | sh -s -- --uninstall
+          test ! -e ~/.local/bin/labflow
+          test -f "$RUNNER_TEMP/curl-ws/labflow.yaml"
+      - name: curl installer in a clean container without Python (Linux)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          docker run --rm -e INSTALL_URL debian:bookworm-slim sh -ec '
+            apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null
+            if command -v python3; then echo "image unexpectedly has python3"; exit 1; fi
+            curl -fsSL "$INSTALL_URL" | sh
+            ~/.local/bin/labflow --version
+            cd /tmp && ~/.local/bin/labflow init ws && test -f ws/labflow.yaml
+            curl -fsSL "$INSTALL_URL" | sh -s -- --uninstall'
+      - name: Homebrew (macOS)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          brew install "${{ github.repository_owner }}/tap/labflow"
+          "$(brew --prefix)/bin/labflow" --version | grep -F "$V"
+          brew test labflow
+          brew uninstall labflow
+      - uses: astral-sh/setup-uv@v10.4.0
+        if: ${{ !cancelled() }}
+      - name: uv tool install from PyPI
+        if: ${{ !cancelled() }}
+        env:
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/uv-bin
+        run: |
+          # the PyPI index can take a moment to show a new upload
+          for _ in 1 2 3 4 5 6; do uv tool install --refresh "labflow-cli==$V" && break; sleep 20; done
+          "$UV_TOOL_BIN_DIR/labflow" --version | grep -F "$V"
+          uv tool uninstall labflow-cli

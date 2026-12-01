@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labflow — run research code on remote GPU servers from one local workspace</title>
+<meta name="description" content="Labflow is a small, agent-native CLI that connects a local research workspace to remote GPU servers over SSH, rsync and Slurm.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f4f'/%3E%3Cpath d='M10 8v16h12' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">lab<span>flow</span></a>
+    <nav>
+      <a href="./" aria-current="page">Home</a>
+      <a href="docs.html">Docs</a>
+      <a href="https://github.com/Penrose0v0/labflow">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>One local workspace. Many remote GPU servers.</h1>
+    <p class="lead">Labflow is a small command-line tool for researchers and coding agents. Your code and notes stay on your machine; training and evaluation run on the servers you already have, over SSH, rsync and Slurm. Nothing is installed on the servers.</p>
+  </section>
+
+  <h2 id="install">Install</h2>
+  <p>A self-contained build for macOS and Linux (arm64 and x86_64). It does not need Python.</p>
+
+  <div class="install-label">Shell script</div>
+  <pre data-copy="curl -fsSL https://labflow.huyang.ai/install.sh | sh"><code>curl -fsSL https://labflow.huyang.ai/install.sh | sh</code></pre>
+
+  <div class="install-label">Homebrew</div>
+  <pre data-copy="brew install Penrose0v0/tap/labflow"><code>brew install Penrose0v0/tap/labflow</code></pre>
+
+  <div class="install-label">uv (Python package)</div>
+  <pre data-copy="uv tool install labflow-cli"><code>uv tool install labflow-cli</code></pre>
+
+  <p class="muted">The script installs into <code>~/.local/share/labflow</code>, links <code>~/.local/bin/labflow</code>, checks the SHA-256 checksum and never uses sudo. Running it again upgrades. See <a href="docs.html#install">upgrading and uninstalling</a>.</p>
+
+  <h2>Quick start</h2>
+  <pre><code><span class="c"># 1. create a workspace (or run `labflow init .` inside an existing project)</span>
+labflow init my-research &amp;&amp; cd my-research
+
+<span class="c"># 2. describe your servers in labflow.yaml (names are ~/.ssh/config hosts)</span>
+cat &gt; labflow.yaml &lt;&lt;'EOF'
+name: my-research
+servers:
+  lab:
+    workspace: ~/research/my-research
+    env:
+      DATA_ROOT: /data/datasets
+      OUTPUT_ROOT: /data/outputs
+EOF
+
+<span class="c"># 3. try a command: syncs repos/ and experiments/, runs in the foreground</span>
+labflow exec lab 'python experiments/test.py --data "$DATA_ROOT"'
+
+<span class="c"># 4. launch a long run in a frozen code snapshot; it survives disconnects</span>
+labflow submit lab "python experiments/train.py" -n baseline -o '$OUTPUT_ROOT/baseline'
+
+labflow status            <span class="c"># state of runs, read from the servers</span>
+labflow logs &lt;run-id&gt; -f  <span class="c"># follow stdout/stderr</span>
+labflow pull &lt;run-id&gt;     <span class="c"># fetch results into results/&lt;run-id&gt;/</span></code></pre>
+
+  <h2>What it does</h2>
+  <ul class="points">
+    <li><b>Local-first</b><span>Code, papers, memos and run records live in your workspace. <code>.labflow/state.db</code> keeps the history.</span></li>
+    <li><b>Remote execution</b><span>Foreground <code>exec</code> for debugging, background <code>submit</code> with nohup or Slurm for real runs.</span></li>
+    <li><b>Reproducible</b><span>Each run records its command, code snapshot, the git commit and dirty state of every repo, and the environment.</span></li>
+    <li><b>Agent-native</b><span>Non-interactive, clear exit codes and <code>--json</code> output, so Claude Code or Codex can drive it.</span></li>
+    <li><b>Non-intrusive</b><span>Your models keep their own code, loggers (W&amp;B, TensorBoard, CSV) and environments.</span></li>
+    <li><b>Safe by default</b><span>Sync never deletes remote files unless asked; <code>stop</code> only touches the run it names.</span></li>
+  </ul>
+
+  <h2>Requirements</h2>
+  <p>On your machine: <code>ssh</code>, <code>rsync</code> and <code>git</code>, with key-based SSH access to your servers. On the servers: <code>bash</code>, <code>rsync</code>, and Slurm if you use it. Nothing else.</p>
+
+  <p><a href="docs.html">Read the documentation →</a></p>
+</main>
+
+<footer>
+  <div class="wrap">Labflow · MIT License · <a href="https://github.com/Penrose0v0/labflow">Source on GitHub</a></div>
+</footer>
+<script src="copy.js"></script>
+</body>
+</html>

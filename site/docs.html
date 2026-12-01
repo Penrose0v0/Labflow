@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labflow documentation</title>
+<meta name="description" content="Install Labflow, configure servers, and use the labflow CLI: init, sync, exec, submit, status, logs, stop, pull.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f4f'/%3E%3Cpath d='M10 8v16h12' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">lab<span>flow</span></a>
+    <nav>
+      <a href="./">Home</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Penrose0v0/labflow">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" style="padding-bottom:8px">
+    <h1>Documentation</h1>
+  </section>
+
+  <ol class="toc">
+    <li><a href="#install">Install, upgrade, uninstall</a></li>
+    <li><a href="#workspace">Workspace</a></li>
+    <li><a href="#config">Configuration</a></li>
+    <li><a href="#runs">How a run works</a></li>
+    <li><a href="#cli">CLI reference</a></li>
+    <li><a href="#agents">Using Labflow from agents</a></li>
+  </ol>
+
+  <!-- ------------------------------------------------------------------ -->
+  <h2 id="install">Install, upgrade, uninstall</h2>
+  <p>Prebuilt, self-contained binaries are published for macOS and Linux on arm64 and x86_64. They do not need Python. Pick one channel and keep using it; each manages only its own copy.</p>
+
+  <h3>Shell script</h3>
+  <pre><code><span class="c"># install, or upgrade to the latest release</span>
+curl -fsSL https://labflow.huyang.ai/install.sh | sh
+<span class="c"># uninstall</span>
+curl -fsSL https://labflow.huyang.ai/install.sh | sh -s -- --uninstall</code></pre>
+
+  <h3>Homebrew</h3>
+  <pre><code>brew install Penrose0v0/tap/labflow
+brew upgrade labflow
+brew uninstall labflow</code></pre>
+
+  <h3>uv</h3>
+  <pre><code>uv tool install labflow-cli
+uv tool upgrade labflow-cli
+uv tool uninstall labflow-cli</code></pre>
+
+  <h3>What the install script does</h3>
+  <ul>
+    <li>Detects your OS and CPU, downloads the matching archive from <a href="https://github.com/Penrose0v0/labflow/releases">GitHub Releases</a> and verifies its SHA-256 checksum before installing anything.</li>
+    <li>Installs into <code>~/.local/share/labflow/versions/&lt;version&gt;/</code> and links <code>~/.local/bin/labflow</code>. It never uses sudo.</li>
+    <li>If <code>~/.local/bin</code> is not on your <code>PATH</code>, it adds one marked line to your shell startup file (<code>~/.zshrc</code>, <code>~/.bashrc</code>/<code>~/.bash_profile</code>, fish <code>conf.d</code>, or <code>~/.profile</code>). <code>--uninstall</code> removes that line again.</li>
+    <li>It refuses to overwrite a <code>labflow</code> it did not install, such as one from <code>uv tool</code>.</li>
+  </ul>
+  <pre data-copy="curl -fsSL https://labflow.huyang.ai/install.sh | sh -s -- --version 0.1.0"><code><span class="c"># a specific version</span>
+curl -fsSL https://labflow.huyang.ai/install.sh | sh -s -- --version 0.1.0</code></pre>
+  <p>Options can also be set as environment variables: <code>LABFLOW_VERSION</code>, <code>LABFLOW_HOME</code> (install root), <code>LABFLOW_BIN_DIR</code> (where the link goes), and <code>LABFLOW_NO_MODIFY_PATH=1</code> or <code>--no-modify-path</code> to leave startup files alone.</p>
+  <p>Installing, upgrading or uninstalling labflow never touches your research workspaces: <code>labflow.yaml</code>, <code>.labflow/state.db</code> and your results stay where they are. A workspace written by a newer Labflow is refused, not modified, by an older one.</p>
+  <p class="muted">Alpine/musl Linux and Windows are not covered by the prebuilt binaries; use <code>uv tool install labflow-cli</code> (Python 3.10+) on Alpine/musl Linux.</p>
+
+  <!-- ------------------------------------------------------------------ -->
+  <h2 id="workspace">Workspace</h2>
+  <p><code>labflow init my-research</code> creates the recommended layout. You can also run <code>labflow init .</code> inside an existing project: it only adds missing files.</p>
+  <pre><code>my-research/
+├── AGENTS.md        <span class="c"># instructions for coding agents (CLAUDE.md imports it)</span>
+├── README.md
+├── labflow.yaml     <span class="c"># project configuration</span>
+├── repos/           <span class="c"># third-party and your own model repos, each with its own git</span>
+├── experiments/     <span class="c"># experiment code, configs, launch and eval scripts</span>
+├── research/        <span class="c"># papers/ and memos/ (not synced)</span>
+├── results/         <span class="c"># metrics/, figures/, samples/, pulled runs</span>
+└── .labflow/        <span class="c"># internal state (state.db); never synced or committed</span></code></pre>
+  <p>The layout is a suggestion. Only <code>labflow.yaml</code> is required.</p>
+
+  <!-- ------------------------------------------------------------------ -->
+  <h2 id="config">Configuration</h2>
+  <pre><code>name: my-research
+
+servers:
+  lab:                            <span class="c"># SSH host alias from ~/.ssh/config (override with host:)</span>
+    workspace: ~/research/my-research
+    env:
+      DATA_ROOT: /data/datasets
+      OUTPUT_ROOT: /data/outputs
+  hpc:
+    workspace: /scratch/$USER/my-research
+    scheduler: slurm              <span class="c"># default: direct</span>
+    sbatch:                       <span class="c"># becomes #SBATCH --partition=gpu ...</span>
+      partition: gpu
+      gres: gpu:1
+      time: "24:00:00"
+    env:
+      DATA_ROOT: /shared/datasets
+      OUTPUT_ROOT: /scratch/$USER/outputs
+
+sync:
+  include: [repos, experiments]   <span class="c"># relative to the workspace</span>
+  exclude: [datasets/, weights/, checkpoints/, results/, .venv/]</code></pre>
+  <ul>
+    <li><code>workspace</code> is the only required field of a server. <code>workspace</code> and <code>env</code> values may use <code>~</code>, <code>$VAR</code> and spaces; they are expanded on the server, never locally. <code>\$</code> gives a literal dollar sign.</li>
+    <li><code>env</code> is injected into <code>exec</code>, <code>submit</code> and Slurm jobs, so the same code runs on every server without hard-coded paths. Values that look like secrets are masked in run records.</li>
+    <li><code>.labflow/</code>, <code>.git/</code>, <code>__pycache__/</code>, <code>*.pyc</code> and <code>.DS_Store</code> are never synced; <code>sync.exclude</code> adds to that list.</li>
+    <li><code>host: local</code> runs everything on this machine without SSH, handy for trying the workflow.</li>
+    <li>Labflow does not manage SSH keys or passwords. Use key-based authentication with an agent; <code>ControlMaster</code> in your SSH config makes repeated calls much faster.</li>
+  </ul>
+
+  <!-- ------------------------------------------------------------------ -->
+  <h2 id="runs">How a run works</h2>
+  <p><code>labflow submit lab "python experiments/train.py"</code>:</p>
+  <ol>
+    <li>rsyncs <code>sync.include</code> into the server workspace;</li>
+    <li>creates <code>&lt;workspace&gt;/.labflow/runs/&lt;run-id&gt;/</code> on the server and copies the same files into <code>code/</code> there, a snapshot that later syncs cannot change;</li>
+    <li>writes <code>run.sh</code> (or <code>job.sbatch</code>), <code>env.sh</code> and <code>meta.json</code>, then launches the run detached from the SSH session (nohup + setsid, or sbatch);</li>
+    <li>records the run in <code>.labflow/state.db</code>: command, server, paths, the git commit and dirty state of every repo under <code>repos/</code>, environment (secrets masked), PID or Slurm job id, timestamps and exit code.</li>
+  </ol>
+  <p>Inside a run, <code>LABFLOW_RUN_ID</code>, <code>LABFLOW_RUN_DIR</code>, <code>LABFLOW_WORKSPACE</code> and <code>LABFLOW_SERVER</code> are set in addition to the server's <code>env</code>.</p>
+  <p>Status always comes from the server (<code>kill -0</code> plus a command-line check, or <code>squeue</code>/<code>sacct</code>). If a server cannot be reached, the last known state is shown with <code>?</code> (<code>"status_fresh": false</code> in JSON). A run is <code>failed</code> only when its exit code says so, and <code>lost</code> when it disappeared without one.</p>
+
+  <!-- ------------------------------------------------------------------ -->
+  <h2 id="cli">CLI reference</h2>
+  <p>Run ids can be given as unique prefixes. Every command has <code>-h/--help</code>; <code>labflow --version</code> prints the version.</p>
+
+  <div class="cmd" id="cmd-init">
+    <h3>labflow init [path]</h3>
+    <p>Initialise a research workspace (default: the current directory). Existing files are kept.</p>
+    <table>
+      <tr><td><code>--name NAME</code></td><td>project name (default: directory name)</td></tr>
+      <tr><td><code>--force</code></td><td>overwrite the generated template files</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-sync">
+    <h3>labflow sync &lt;server&gt;</h3>
+    <p>Incrementally upload <code>sync.include</code> to the server workspace. Never deletes remote files unless asked.</p>
+    <table>
+      <tr><td><code>--delete</code></td><td>also delete remote files that no longer exist locally (inside synced directories only)</td></tr>
+      <tr><td><code>--dry-run</code></td><td>show what would be transferred</td></tr>
+      <tr><td><code>-v, --verbose</code></td><td>list transferred files</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-exec">
+    <h3>labflow exec &lt;server&gt; "&lt;command&gt;"</h3>
+    <p>Sync, then run the command in the remote workspace in the foreground. stdout/stderr stream live and the remote exit code is returned.</p>
+    <table>
+      <tr><td><code>--no-sync</code></td><td>skip the sync step</td></tr>
+      <tr><td><code>--cwd DIR</code></td><td>run in this directory, relative to the workspace</td></tr>
+      <tr><td><code>-v, --verbose</code></td><td>list synced files</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-submit">
+    <h3>labflow submit &lt;server&gt; "&lt;command&gt;"</h3>
+    <p>Launch a background run in a frozen code snapshot and record it. It keeps running if you close the terminal or lose the connection.</p>
+    <table>
+      <tr><td><code>-n, --name NAME</code></td><td>human-readable experiment name</td></tr>
+      <tr><td><code>-o, --output DIR</code></td><td>remote directory where the run writes results (may use <code>$OUTPUT_ROOT</code>); the default source for <code>pull</code></td></tr>
+      <tr><td><code>--sbatch OPT</code></td><td>extra <code>#SBATCH</code> option for Slurm servers, e.g. <code>--sbatch=--gres=gpu:2</code> (repeatable)</td></tr>
+      <tr><td><code>--no-sync</code></td><td>skip the sync step</td></tr>
+      <tr><td><code>--no-snapshot</code></td><td>run in the workspace instead of a snapshot</td></tr>
+      <tr><td><code>--json</code></td><td>print the run record as JSON</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-status">
+    <h3>labflow status [run-id]</h3>
+    <p>Server reachability and run states, refreshed from the servers. With a run id, full details of that run.</p>
+    <table>
+      <tr><td><code>--json</code></td><td>machine-readable output</td></tr>
+      <tr><td><code>-a, --all</code></td><td>list every run, not just active and recent ones</td></tr>
+      <tr><td><code>--limit N</code></td><td>number of finished runs to list (default 10)</td></tr>
+      <tr><td><code>-s, --server NAME</code></td><td>only this server</td></tr>
+      <tr><td><code>--no-refresh</code></td><td>do not contact servers; show cached state</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-logs">
+    <h3>labflow logs &lt;run-id&gt;</h3>
+    <p>Tail a run's stdout and stderr from the server.</p>
+    <table>
+      <tr><td><code>-n, --lines N</code></td><td>trailing lines per file (default 50)</td></tr>
+      <tr><td><code>-f, --follow</code></td><td>keep streaming new output (Ctrl-C to stop)</td></tr>
+      <tr><td><code>--stream S</code></td><td><code>stdout</code>, <code>stderr</code> or <code>both</code> (default)</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-stop">
+    <h3>labflow stop &lt;run-id&gt;</h3>
+    <p>Stop one run: SIGTERM to its process group, or <code>scancel</code> for Slurm. It refuses to touch anything that is not that run.</p>
+    <table>
+      <tr><td><code>--grace SECONDS</code></td><td>wait for a clean exit after SIGTERM (default 10)</td></tr>
+      <tr><td><code>--force</code></td><td>SIGKILL if the run ignores SIGTERM after the grace period</td></tr>
+      <tr><td><code>--json</code></td><td>machine-readable output</td></tr>
+    </table>
+  </div>
+
+  <div class="cmd" id="cmd-pull">
+    <h3>labflow pull &lt;run-id&gt;</h3>
+    <p>Copy a run's results back into <code>results/&lt;run-id&gt;/</code>. Checkpoints and weights stay on the server unless you ask for them.</p>
+    <table>
+      <tr><td><code>--src DIR</code></td><td>remote directory to fetch (default: the run's <code>--output</code>, else its logs)</td></tr>
+      <tr><td><code>--dest DIR</code></td><td>local directory (default: <code>results/&lt;run-id&gt;/</code>)</td></tr>
+      <tr><td><code>--all</code></td><td>also fetch <code>*.ckpt *.pt *.pth *.safetensors</code></td></tr>
+      <tr><td><code>--dry-run</code></td><td>list what would be fetched</td></tr>
+      <tr><td><code>--json</code></td><td>machine-readable output</td></tr>
+    </table>
+  </div>
+
+  <h3 id="exit-codes">Exit codes</h3>
+  <table>
+    <tr><td><code>0</code></td><td>success</td></tr>
+    <tr><td><code>1</code></td><td>error</td></tr>
+    <tr><td><code>2</code></td><td>configuration or usage error</td></tr>
+    <tr><td><code>3</code></td><td>SSH connection failure</td></tr>
+    <tr><td><code>4</code></td><td>rsync failure</td></tr>
+  </table>
+  <p><code>exec</code> returns the remote command's own exit code.</p>
+
+  <!-- ------------------------------------------------------------------ -->
+  <h2 id="agents">Using Labflow from agents</h2>
+  <p>Labflow is built to be driven by Claude Code, Codex and similar agents as well as by people:</p>
+  <ul>
+    <li>Every command runs non-interactively; SSH helper calls use <code>BatchMode=yes</code> and never prompt.</li>
+    <li><code>status</code>, <code>submit</code>, <code>stop</code> and <code>pull</code> take <code>--json</code>.</li>
+    <li><code>AGENTS.md</code> in the workspace is where you describe the project, servers and conventions for agents; the generated <code>CLAUDE.md</code> imports it.</li>
+  </ul>
+</main>
+
+<footer>
+  <div class="wrap">Labflow · MIT License · <a href="https://github.com/Penrose0v0/labflow">Source on GitHub</a></div>
+</footer>
+<script src="copy.js"></script>
+</body>
+</html>
