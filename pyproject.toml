@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 # Not published on PyPI (the name "labflow" there is an unrelated project);
-# install from GitHub: uv tool install git+https://github.com/Penrose0v0/labflow
+# install from GitHub: uv tool install git+https://github.com/Penrose0v0/Labflow
 name = "labflow"
 dynamic = ["version"]
 description = "Lightweight, agent-native workflow tool for local research workspaces and remote GPU servers."
@@ -26,7 +26,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://labflow.huyang.ai"
-Source = "https://github.com/Penrose0v0/labflow"
+Source = "https://github.com/Penrose0v0/Labflow"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

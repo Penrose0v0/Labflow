@@ -57,6 +57,6 @@ jobs:
         env:
           UV_TOOL_BIN_DIR: ${{ runner.temp }}/uv-bin
         run: |
-          uv tool install "git+https://github.com/Penrose0v0/labflow@v$V"
+          uv tool install "git+https://github.com/Penrose0v0/Labflow@v$V"
           "$UV_TOOL_BIN_DIR/labflow" --version | grep -F "$V"
           uv tool uninstall labflow

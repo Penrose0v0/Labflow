@@ -21,7 +21,7 @@
 
 set -eu
 
-REPO="${LABFLOW_REPO:-Penrose0v0/labflow}"
+REPO="${LABFLOW_REPO:-Penrose0v0/Labflow}"
 DOWNLOAD_BASE="${LABFLOW_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download}"
 INSTALL_HOME="${LABFLOW_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/labflow}"
 BIN_DIR="${LABFLOW_BIN_DIR:-$HOME/.local/bin}"
@@ -51,19 +51,19 @@ detect_target() {
   case "$(uname -s)" in
     Darwin) os=darwin ;;
     Linux) os=linux ;;
-    *) err "unsupported OS $(uname -s); try: uv tool install git+https://github.com/Penrose0v0/labflow" ;;
+    *) err "unsupported OS $(uname -s); try: uv tool install git+https://github.com/Penrose0v0/Labflow" ;;
   esac
   case "$(uname -m)" in
     arm64 | aarch64) arch=arm64 ;;
     x86_64 | amd64) arch=x86_64 ;;
-    *) err "unsupported CPU $(uname -m); try: uv tool install git+https://github.com/Penrose0v0/labflow" ;;
+    *) err "unsupported CPU $(uname -m); try: uv tool install git+https://github.com/Penrose0v0/Labflow" ;;
   esac
   # An x86_64 shell under Rosetta on Apple silicon should still get the native build.
   if [ "$os" = darwin ] && [ "$arch" = x86_64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
     arch=arm64
   fi
   if [ "$os" = linux ] && ldd --version 2>&1 | grep -qi musl; then
-    err "musl-based Linux (e.g. Alpine) is not supported by the prebuilt binaries; try: uv tool install git+https://github.com/Penrose0v0/labflow"
+    err "musl-based Linux (e.g. Alpine) is not supported by the prebuilt binaries; try: uv tool install git+https://github.com/Penrose0v0/Labflow"
   fi
   TARGET="$os-$arch"
 }

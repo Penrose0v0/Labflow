@@ -19,7 +19,7 @@ labflow --help
 Or with uv, from GitHub (needs Python >= 3.10; uv can provide it):
 
 ```bash
-uv tool install git+https://github.com/Penrose0v0/labflow        # from a checkout: uv tool install -e .
+uv tool install git+https://github.com/Penrose0v0/Labflow        # from a checkout: uv tool install -e .
 ```
 
 Upgrade: re-run the install script, `brew upgrade labflow`, or

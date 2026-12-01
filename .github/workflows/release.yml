@@ -95,4 +95,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
             --title "Labflow ${{ needs.check.outputs.version }}" --verify-tag --generate-notes \
-            --notes "Install: \`curl -fsSL https://labflow.huyang.ai/install.sh | sh\` · \`brew install Penrose0v0/tap/labflow\` · \`uv tool install git+https://github.com/Penrose0v0/labflow\`"
+            --notes "Install: \`curl -fsSL https://labflow.huyang.ai/install.sh | sh\` · \`brew install Penrose0v0/tap/labflow\` · \`uv tool install git+https://github.com/Penrose0v0/Labflow\`"

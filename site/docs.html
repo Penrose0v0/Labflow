@@ -15,7 +15,7 @@
     <nav>
       <a href="./">Home</a>
       <a href="docs.html" aria-current="page">Docs</a>
-      <a href="https://github.com/Penrose0v0/labflow">GitHub</a>
+      <a href="https://github.com/Penrose0v0/Labflow">GitHub</a>
     </nav>
   </div>
 </header>
@@ -50,14 +50,14 @@ brew upgrade labflow
 brew uninstall labflow</code></pre>
 
   <h3>uv</h3>
-  <pre><code>uv tool install git+https://github.com/Penrose0v0/labflow
+  <pre><code>uv tool install git+https://github.com/Penrose0v0/Labflow
 uv tool upgrade labflow
 uv tool uninstall labflow</code></pre>
-  <p>This installs from the <code>main</code> branch and needs Python 3.10 or newer (uv can provide it). To pin a release, append its tag: <code>git+https://github.com/Penrose0v0/labflow@v0.1.0</code>.</p>
+  <p>This installs from the <code>main</code> branch and needs Python 3.10 or newer (uv can provide it). To pin a release, append its tag: <code>git+https://github.com/Penrose0v0/Labflow@v0.1.0</code>.</p>
 
   <h3>What the install script does</h3>
   <ul>
-    <li>Detects your OS and CPU, downloads the matching archive from <a href="https://github.com/Penrose0v0/labflow/releases">GitHub Releases</a> and verifies its SHA-256 checksum before installing anything.</li>
+    <li>Detects your OS and CPU, downloads the matching archive from <a href="https://github.com/Penrose0v0/Labflow/releases">GitHub Releases</a> and verifies its SHA-256 checksum before installing anything.</li>
     <li>Installs into <code>~/.local/share/labflow/versions/&lt;version&gt;/</code> and links <code>~/.local/bin/labflow</code>. It never uses sudo.</li>
     <li>If <code>~/.local/bin</code> is not on your <code>PATH</code>, it adds one marked line to your shell startup file (<code>~/.zshrc</code>, <code>~/.bashrc</code>/<code>~/.bash_profile</code>, fish <code>conf.d</code>, or <code>~/.profile</code>). <code>--uninstall</code> removes that line again.</li>
     <li>It refuses to overwrite a <code>labflow</code> it did not install, such as one from <code>uv tool</code>.</li>
@@ -237,7 +237,7 @@ sync:
 </main>
 
 <footer>
-  <div class="wrap">Labflow · MIT License · <a href="https://github.com/Penrose0v0/labflow">Source on GitHub</a></div>
+  <div class="wrap">Labflow · MIT License · <a href="https://github.com/Penrose0v0/Labflow">Source on GitHub</a></div>
 </footer>
 <script src="copy.js"></script>
 </body>

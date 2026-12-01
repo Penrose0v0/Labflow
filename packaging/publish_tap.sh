@@ -7,7 +7,7 @@
 # Needs: gh (logged in with push access to the tap), git, python3.
 set -euo pipefail
 
-REPO="${LABFLOW_REPO:-Penrose0v0/labflow}"
+REPO="${LABFLOW_REPO:-Penrose0v0/Labflow}"
 TAP="${LABFLOW_TAP:-Penrose0v0/homebrew-tap}"
 
 version="${1:?usage: publish_tap.sh VERSION [--push]}"
